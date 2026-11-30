@@ -2,6 +2,14 @@
 
 This is a deployment target for **[Mapus by Alyssa X](https://github.com/alyssaxuu/mapus)**, not an official upstream release. It reuses the UI, Leaflet drawing tools and styles at commit `c1aa763bb6fabbbca00b45862512fff746107e72`. The upstream [`src/`](../src/) tree is unmodified. To run the original Firebase application, use the [original installation instructions](../README.md#installing-mapus). [Outreach proposal](https://github.com/alyssaxuu/mapus/issues/20); a proposal is not maintainer endorsement.
 
+## Install the prebuilt release
+
+The [v0.1.0 release](https://github.com/vishnujchandran/mapus/releases/tag/holm%2Fv0.1.0) packages the deployable files under `holm/`. The `holm-adapter` branch contains their source and tests. With a configured peer and an **unused hostname you control**, substitute your own values:
+
+```sh
+holm @YOUR_PEER app install github.com/vishnujchandran/mapus/holm@v0.1.0 --host YOUR_APP_HOST
+```
+
 ## Build and check
 
 Use a current Node (22+) and npm **on your workstation**. The app needs no Node process, Firebase project, Google client secret or build tooling on the Holm node. The browser package pins dependencies; the build refuses unreviewed changes to upstream HTML/JS. It stages only named static files, private templates/handler, license notices and generated identity assets.
@@ -15,7 +23,7 @@ npm test --prefix holm
 (cd build && holm app validate ./holm --spec-v1)
 ```
 
-Deploy **`build/holm/` only**, not `src/`, the source `holm/` or the repository root. From an approved peer and unused authorized host: `holm @<peer> app deploy build/holm --spec-v1 --host <your-test-host>`. The node serves `/` dynamically to set the map's CSP. Unknown routes fall through to static 404s. This development branch does **not** yet provide a public prebuilt `holm/v0.1.0` Git-install tag.
+Deploy **`build/holm/` only**, not `src/`, the source `holm/` or the repository root. From an approved peer and unused authorized host: `holm @<peer> app deploy build/holm --spec-v1 --host <your-test-host>`. The node serves `/` dynamically to set the map's CSP. Unknown routes fall through to static 404s.
 
 ## Using the map
 
@@ -28,7 +36,7 @@ Deploy **`build/holm/` only**, not `src/`, the source `holm/` or the repository 
 
 `api/rooms.js` stores map details and one validated document per annotation. The invitation, internal room ID, private broker channel and browser lease ticket are distinct. The server binds tickets to the real member; a new tab has a separate peer. A lease lasts 45 s and renews while the tab is connected. Logout/leave retires it; unexpected closes disappear on expiry. Names and Holm-provided avatar URLs are visible to invited participants, not the whole node. No personal file library/profile is copied into app storage. Shared maps/presence deliberately use server-only shared DS; use `app.member.*` for any future private per-person documents. Map data does not live in the realtime broker. Tables are excluded from search.
 
-Geometry writes have per-object base revisions, serialized per-lease sequences and request IDs; a lost acknowledgement can be retried without appending vertices twice. Metadata fields have independent base revisions. DS transactions update the map and feature atomically. Peers subscribe to one granted private channel for **invalidation only** and fetch authoritative changes; bounded heartbeat reads also catch missed notifications. After a deletion readers behind the deletion revision receive a fresh snapshot, including the empty map. Browser updates coalesce each stroke/cursor rather than issuing a write for every mouse pixel. Temporary network errors retry while the tab remains open. Conflicting or expired pending edits ask for reload rather than overwriting the map. Closing a tab is not durable offline editing.
+Geometry writes have per-object base revisions, serialized per-lease sequences and request IDs; a lost acknowledgement can be retried without appending vertices twice. Metadata fields have independent base revisions. DS transactions update the map and feature atomically. Peers subscribe to one granted private channel for **invalidation only** and fetch authoritative changes; bounded heartbeat reads also catch missed notifications. After a deletion readers behind the deletion revision receive a fresh snapshot, including the empty map. Browser updates coalesce each stroke/cursor rather than issuing a write for every mouse pixel. Temporary network errors retry while the tab remains open. Conflicting or expired pending edits ask for reload rather than overwriting the map. Closing a tab is not durable offline editing. If you see the browser's unsaved-changes warning immediately after an edit, stay on the page to let it save; confirming a reload can discard that edit.
 
 Limits for this target: 96 annotations/map, 1,024 points/annotation, 12,000 points/map, 16 simultaneous visits/map, 32 created maps/member and 512 maps/install, subject to the Space's actual quota. Map links currently have no built-in revocation or deletion UI (neither was added upstream); use non-sensitive test maps. These are guardrails, not load-test results.
 

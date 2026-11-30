@@ -100,8 +100,16 @@
 #mapDiv {
   background: #e4e7e2;
 }
-#mapus-signin {
+/* The popup reuses its native button for Sign in and Create a map. */
+#popup > button {
   display: block;
+  cursor: pointer;
+}
+#create-map {
+  padding: 0;
+  line-height: normal;
+}
+#mapus-signin {
   margin: 25px auto 0;
   width: 90%;
   height: 45px;
@@ -109,5 +117,4 @@
   background: white;
   border: 1px solid #ddd;
   border-radius: 5px;
-  cursor: pointer;
 }

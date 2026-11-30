@@ -193,7 +193,15 @@ test(
       await A.locator('#popup.signin').waitFor();
       await shot(A, 'desktop-welcome');
       await login(A);
-      await click(A, '#create-map');
+      const create = A.getByRole('button', { name: 'Create a map', exact: true });
+      await create.waitFor();
+      const dialogBox = await A.locator('#popup').boundingBox();
+      const createBox = await create.boundingBox();
+      const left = createBox.x - dialogBox.x;
+      const right = dialogBox.width - left - createBox.width;
+      assert.ok(left > 0 && Math.abs(left - right) <= 1, `Uneven create button insets: ${left}, ${right}`);
+      await shot(A, 'desktop-create');
+      await create.press('Enter');
       await ready(A);
       const invite = A.url();
       assert.ok(new URL(invite).searchParams.get('file'));
