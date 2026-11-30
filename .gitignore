@@ -1,0 +1,4 @@
+# Holm tooling and local QA; the Firebase app has no build step.
+/holm/node_modules/
+/build/
+/qa/
