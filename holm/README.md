@@ -23,7 +23,20 @@ npm test --prefix holm
 (cd build && holm app validate ./holm --spec-v1)
 ```
 
-Deploy **`build/holm/` only**, not `src/`, the source `holm/` or the repository root. From an approved peer and unused authorized host: `holm @<peer> app deploy build/holm --spec-v1 --host <your-test-host>`. The node serves `/` dynamically to set the map's CSP. Unknown routes fall through to static 404s.
+Deploy **`build/holm/` only**, not `src/`, the source `holm/` or the repository root. The node serves `/` dynamically to set the map's CSP. Unknown routes fall through to static 404s.
+
+## Deploy from this branch
+
+If you are reviewing this branch or building from source, build and validate locally, then deploy the generated package to a hostname already allowed for your Holm peer:
+
+```sh
+npm ci --prefix holm --ignore-scripts
+npm run --prefix holm build
+holm app validate build/holm --spec-v1
+holm @YOUR_PEER app deploy build/holm --spec-v1 --host YOUR_APP_HOST
+```
+
+Replace `YOUR_PEER` and `YOUR_APP_HOST` with your configured peer and an unused hostname you control. Deploy only `build/holm/`; the Holm node does not run npm, build tools, Firebase or a separate Node.js service for this app.
 
 ## Using the map
 
