@@ -77,12 +77,14 @@ try {
   );
   await put(
     'web/styles.css',
-    (await readFile(src('styles.css'), 'utf8')).replace(
-      /\s*background-image: url\("https:\/\/randomuser[^\n]+/g,
-      ''
-    )
+    (await readFile(src('styles.css'), 'utf8'))
+      .replace(/\s*background-image: url\("https:\/\/randomuser[^\n]+/g, '')
+      .replace(/\n?div\.firebase-emulator-warning \{[\s\S]*?\n\}/g, '')
   );
-  await copy(src('leaflet.min.js'), 'web/leaflet.min.js');
+  await put(
+    'web/leaflet.min.js',
+    (await readFile(src('leaflet.min.js'), 'utf8')).replace(/\n?\/\/[#@] sourceMappingURL=.*$/gm, '')
+  );
   for (const n of await readdir(src('assets')))
     if (n.endsWith('.svg') && n !== 'google-logo.svg') await copy(src('assets/' + n), 'web/assets/' + n);
   for (const n of ['account.css', 'boot.js', 'transport.js', 'history.js']) await copy(join(dir, 'web-src', n), 'web/' + n);
@@ -90,11 +92,23 @@ try {
   for (const [file, n] of [
     ['jquery/dist/jquery.min.js', 'jquery.js'],
     ['leaflet/dist/leaflet.css', 'leaflet.css'],
-    ['@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.min.js', 'geoman.js'],
-    ['@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css', 'geoman.css'],
     ['@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'inter.woff2'],
   ])
     await copy(dep(file), 'web/vendor/' + n);
+  await put(
+    'web/vendor/geoman.js',
+    (await readFile(dep('@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.min.js'), 'utf8')).replace(
+      /\n?\/\/[#@] sourceMappingURL=.*$/gm,
+      ''
+    )
+  );
+  await put(
+    'web/vendor/geoman.css',
+    (await readFile(dep('@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css'), 'utf8')).replace(
+      /\n?\/\*[#@] sourceMappingURL=.*?\*\//gs,
+      ''
+    )
+  );
   for (const n of await readdir(dep('leaflet/dist/images')))
     if (n.endsWith('.png')) await copy(dep('leaflet/dist/images/' + n), 'web/vendor/images/' + n);
   const result = await build({
