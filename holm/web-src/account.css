@@ -1,0 +1,207 @@
+@font-face {
+  font-family: Inter;
+  src: url('/vendor/inter.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+}
+/* Upstream forces pointer events on all markers/tooltips, even invisible
+   anchors. Let clicks pass through display-only markers and peer name tags. */
+.leaflet-container .leaflet-marker-icon:not(.leaflet-interactive),
+.leaflet-container .leaflet-tooltip.cursor-label {
+  pointer-events: none !important;
+}
+/* In erase mode, the annotation itself is the target, not its open tooltip. */
+body:has(#eraser-tool.tool-active) #mapDiv .leaflet-tooltip {
+  pointer-events: none !important;
+}
+#drawing-controls:has(#eraser-tool.tool-active):not(:has(.color-enabled))::before {
+  content: 'Click or tap an annotation to erase it';
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  background: #222;
+  color: white;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  pointer-events: none;
+}
+/* Anchor the palette to the toolbar, not to a shrink-to-fit inline swatch. */
+#color-list {
+  bottom: calc(100% + 8px);
+  right: 0;
+  margin: 0;
+  transform: none;
+  display: grid;
+  grid-template-columns: repeat(8, 26px);
+  gap: 3px;
+  padding: 6px;
+  width: max-content;
+  height: auto;
+}
+#color-list .color {
+  margin: 0;
+  border: 3px solid white;
+  padding: 0;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  background: var(--swatch) !important;
+}
+#inner-color {
+  display: block;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background-color: #634ff1;
+}
+#color-picker button:focus-visible {
+  outline: 2px solid #222;
+  outline-offset: 0;
+}
+@media (max-width: 640px) {
+  #drawing-controls {
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    padding-inline: 8px;
+  }
+  #drawing-controls .tool { margin-right: 8px; }
+}
+.map-history {
+  display: inline-flex;
+  vertical-align: middle;
+  margin: 12px 8px 0 0;
+  padding-right: 6px;
+  border-right: 1px solid #ddd;
+}
+.map-history button {
+  width: 30px; height: 26px; padding: 0; border: 0; border-radius: 3px;
+  background: white; color: #282634; font: 22px/1 sans-serif; cursor: pointer;
+}
+.map-history button:enabled:hover { background: #f1effe; }
+.map-history button:focus-visible { outline: 2px solid #634ff1; }
+.map-history button:disabled { color: #aaa; cursor: default; }
+@media (max-width: 380px) {
+  .map-history { margin-right: 2px; padding-right: 2px; }
+  .map-history button { width: 25px; }
+  #drawing-controls .tool { margin-right: 4px; }
+}
+#holm-account {
+  position: fixed;
+  right: 15px;
+  top: 15px;
+  z-index: 100000001;
+  font: 500 14px Inter, sans-serif;
+}
+#right-nav {
+  right: 73px;
+}
+#holm-avatar {
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 1px solid #ddd;
+  background: white;
+  color: #333;
+  padding: 0;
+  box-shadow: 0 1px 4px #0002;
+}
+#holm-avatar:focus-visible,
+#holm-menu :focus-visible {
+  outline: 3px solid #634ff1;
+  outline-offset: 2px;
+}
+#holm-avatar svg {
+  width: 24px;
+  height: 24px;
+  grid-area: 1/1;
+}
+#holm-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  grid-area: 1/1;
+  background: white;
+}
+#holm-menu {
+  position: fixed;
+  inset: 64px 14px auto auto;
+  margin: 0;
+  padding: 4px;
+  min-width: 130px;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  box-shadow: 0 4px 15px #0002;
+}
+#holm-menu a,
+#holm-menu button {
+  display: block;
+  color: #222;
+  background: #fff;
+  border: 0;
+  padding: 12px;
+  text-align: left;
+  font: 500 14px Inter, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  width: 100%;
+}
+#holm-menu a:hover,
+#holm-menu button:hover {
+  background: #f7f7f7;
+}
+#holm-status {
+  position: fixed;
+  z-index: 100000002;
+  top: 72px;
+  right: 16px;
+  max-width: 300px;
+  background: #fff;
+  color: #352929;
+  border: 1px solid #bbb;
+  padding: 8px 12px;
+  font: 500 14px Inter, sans-serif;
+  border-radius: 4px;
+}
+.holm-locked #mapDiv,
+.holm-locked #drawing-controls,
+.holm-locked #sidebar,
+.holm-locked #right-nav,
+.holm-locked #search-box {
+  pointer-events: none;
+}
+#map-name {
+  cursor: text;
+}
+#mapDiv {
+  background: #e4e7e2;
+}
+/* The popup reuses its native button for Sign in and Create a map. */
+#popup > button {
+  display: block;
+  cursor: pointer;
+}
+#create-map {
+  padding: 0;
+  line-height: normal;
+}
+#mapus-signin {
+  margin: 25px auto 0;
+  width: 90%;
+  height: 45px;
+  font: 600 14px Inter, sans-serif;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+}

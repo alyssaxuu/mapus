@@ -1,0 +1,19 @@
+{
+  "name": "mapus-holm-adapter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@geoman-io/leaflet-geoman-free": "2.20.8",
+    "@turf/area": "6.5.0",
+    "@turf/length": "6.5.0",
+    "esbuild": "0.27.0",
+    "jquery": "3.5.1",
+    "leaflet": "1.7.1",
+    "playwright": "1.58.2"
+  }
+}

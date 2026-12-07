@@ -1,0 +1,20 @@
+{
+  "name": "mapus",
+  "title": "Mapus",
+  "description": "Explore and annotate a shared map with Holm sign-in.",
+  "themeColor": "#634ff1",
+  "connectedAgents": false,
+  "ds": {
+    "indexes": {
+      "maps": ["invite", "owner"],
+      "shapes": ["room", "key", "revision"],
+      "visits": ["ticket", "room", "owner", "expires"]
+    },
+    "search": { "exclude": ["maps", "shapes", "visits", "georate"] }
+  },
+  "web": {
+    "headers": [
+      { "path": "/*", "set": { "Referrer-Policy": "strict-origin", "X-Content-Type-Options": "nosniff" } }
+    ]
+  }
+}

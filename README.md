@@ -49,6 +49,10 @@ Since real-time multiplayer can get expensive (even though Firebase has a pretty
 
 Note that since Mapus has a MIT License you are free to set it up in a domain or even commercialize it.
 
+## Optional Holm deployment
+
+To run Mapus on a Holm node instead of setting up Firebase, see the [adapter source and installation guide](holm/README.md) or the [prebuilt Holm v0.1.0 release](https://github.com/vishnujchandran/mapus/releases/tag/holm%2Fv0.1.0). This optional fork preserves Alyssa X’s map interface and drawing tools, with Holm sign-in and invitation-room collaboration. The Firebase installation above is unchanged.
+
 ## Miscellaneous ideas
 Throughout the development of Mapus I've had several ideas in regards to additional features, potential use cases, and more. I thought it would be a good idea to share, if anyone wants to contribute to Mapus, or make their own version.
 
