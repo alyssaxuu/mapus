@@ -67,7 +67,27 @@ export function adapt(source, bindings) {
   replace('    if (e.which != 3)', '    if (e.which !== 1 && e.which !== 3)');
   // Upstream disables the description input on blur; keep it focusable for the next edit.
   replace('$("#map-description").prop("disabled",', '$("#map-description").prop("readonly",');
-  replace('normalMode();', 'cursorTool();');
+  // A peer's cursor is decoration, not a clickable or erasable map annotation.
+  replace('{icon: cursor_icon, pane:"markerPane"}',
+    '{icon: cursor_icon, pane:"markerPane", interactive:false, keyboard:false, pmIgnore:true}');
+  replace('cursors.find(x => x.id === key).cursor.setLatLng([snapshot.lat, snapshot.lng]);',
+    'moveRemoteCursor(cursors.find(x => x.id === key).cursor, snapshot.lat, snapshot.lng);');
+  replace('$("#color-list").toggleClass("color-enabled");',
+    '$("#inner-color").attr("aria-expanded", $("#color-list").toggleClass("color-enabled").hasClass("color-enabled"));');
+  replace("map.on('pm:drawstart', ({ workingLayer }) => {", "map.on('pm:drawstart', ({ workingLayer }) => {\n    measurementDraft = null;");
+  replace("map.on('pm:drawend', e => {", "map.on('pm:drawend', e => {\n    measurementDraft = null;");
+  for (const name of ['Line','Area']) {
+    const start = `objects.push({id:currentid, local:true, color:color, user:user.uid, name:"${name}"`;
+    replace(start, 'measurementDraft = currentid;\n            ' + start);
+  }
+  replace('function eraserTool() {', 'function eraserTool() {\n    finishMeasurement();');
+  // Our annotation handlers persist deletions. Do not also remove arbitrary
+  // Leaflet layers (including helpers and presence) via Geoman's global tool.
+  replace('map.pm.enableGlobalRemovalMode();', '');
+  // On a locally created line/area the Leaflet click event has target, not layer.
+  replace('inst.trigger.remove();\n          e.layer.remove();', 'inst.trigger.remove();\n          inst.layer.remove();');
+  replace('        inst.trigger.openTooltip();\n      }, 200)', '        if (!erasing && map.hasLayer(inst.trigger)) inst.trigger.openTooltip();\n      }, 200)');
+  replace('normalMode();', 'leaveToolOnEscape();');
   replace(
     '        liveLocation();\n        targetLiveLocation();',
     "        navigator.geolocation.getCurrentPosition(p=>map.flyTo([p.coords.latitude,p.coords.longitude],18),()=>H.showError(new Error('Location unavailable.')));"

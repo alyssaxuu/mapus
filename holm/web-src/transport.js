@@ -1,5 +1,6 @@
 // Room transport for the existing Mapus drawing tools. One in-flight writer per tab.
 // The invite is used only to join; subsequent requests require Holm identity + a short lease.
+import {AnnotationHistory} from './history.js';
 const uuid = () => crypto.randomUUID();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const round = (n) => Math.round(n * 1e6) / 1e6; // Match Leaflet GeoJSON and the server's canonical precision.
@@ -30,6 +31,12 @@ export function transport(me, invite, notice) {
     lastSync = 0,
     pull = true,
     cursor = null;
+  const history=new AnnotationHistory(), createdHere=new Set();
+  let replay=null, historyListener=()=>{};
+  function refreshHistory(){
+    const enabled=!!lease && !!render && !stopped && !replay && !jobs.size && !attempt;
+    historyListener(enabled && !!history.undo.length, enabled && !!history.redo.length);
+  }
   let pose = { pos: [51.52, -0.09], view: [51.52, -0.09], zoom: 13 };
   async function post(b) {
     const leave = b.op === 'leave';
@@ -59,6 +66,7 @@ export function transport(me, invite, notice) {
   function enqueue(k, job) {
     if (stopped) return;
     jobs.set(k, job);
+    refreshHistory();
     wake();
   }
   function socket() {
@@ -92,12 +100,15 @@ export function transport(me, invite, notice) {
         if (!ids.has(id)) {
           versions.delete(id);
           shapes.delete(id);
+          createdHere.delete(id);
+          history.invalidate(id);
           gone.push(id);
         }
     }
     const changed = [];
     for (const item of entries) {
       if (item.revision === versions.get(item.key) && shapes.has(item.key)) continue;
+      if (versions.has(item.key) && item.peer !== lease.peer) history.invalidate(item.key);
       versions.set(item.key, item.revision);
       if (item.peer === lease.peer && shapes.has(item.key)) continue;
       shapes.set(item.key, item.shape);
@@ -127,10 +138,21 @@ export function transport(me, invite, notice) {
           r = await post(b);
         if (stopped) return;
         if (b.op === 'put' || b.op === 'remove') {
+          const playback = replay && replay.op.key===b.key ? replay : null;
+          if (!playback && (b.op==='remove' || createdHere.has(b.key))) {
+            history.record(b.op==='remove'?'delete':'create',b.key,b.shape || shapes.get(b.key),r.version);
+          }
           if (b.op === 'remove') {
+            createdHere.delete(b.key);
             versions.delete(b.key);
             shapes.delete(b.key);
           } else versions.set(b.key, r.version);
+          if (playback) {
+            history.acknowledge(playback,r.version);
+            replay=null;
+            if (b.op==='put') shapes.set(b.key,b.shape);
+            render({historyPatch:true,gone:b.op==='remove'?[b.key]:[],changed:b.op==='put'?[{key:b.key,peer:lease.peer,shape:b.shape}]:[]});
+          }
         } else detailRev[b.field] = r.version;
         attempt = null;
         pull = true;
@@ -160,6 +182,14 @@ export function transport(me, invite, notice) {
         location.reload();
         return;
       }
+      // A peer may erase the target between selecting Undo and committing it.
+      // Only this specific rejected revision check leaves the sequence unconsumed.
+      if (replay && err.status===409 && err.message==='Annotation changed; reload to reconcile' && attempt?.key===replay.op.key) {
+        history.invalidate(replay.entry.id);
+        attempt=null;replay=null;seq--;since=-1;pull=true;
+        notice('That annotation changed. No history action was applied.');
+        return;
+      }
       if (err.status && err.status < 500 && err.status !== 429) {
         stop();
         notice(err.message + '. Reload this map before editing again.', true);
@@ -171,11 +201,13 @@ export function transport(me, invite, notice) {
       notice('Map updates delayed. Keep this tab open; reconnecting…');
     } finally {
       running = false;
+      refreshHistory();
       if (!stopped) wake(delay);
     }
   }
   function stop() {
     stopped = true;
+    refreshHistory();
     clearTimeout(timer);
     clearTimeout(retryWS);
     if (ws) {
@@ -207,6 +239,14 @@ export function transport(me, invite, notice) {
       socket();
       wake();
     },
+    onHistory(fn){historyListener=fn;refreshHistory();},
+    stepHistory(direction){
+      if (!['undo','redo'].includes(direction) || !port.editable || replay || jobs.size || attempt) return;
+      replay=history.plan(direction,versions,uuid);
+      if (!replay) return;
+      const op=replay.op;
+      enqueue('history',()=>op);
+    },
     detail(field, value) {
       const base = detailRev[field];
       enqueue('detail:' + field, () => ({ op: 'detail', field, value: plain(value), base }));
@@ -231,6 +271,7 @@ export function transport(me, invite, notice) {
         }));
       return {
         set(v) {
+          createdHere.add(id);
           shapes.set(id, {
             type: v.type,
             color: v.color,
@@ -265,6 +306,7 @@ export function transport(me, invite, notice) {
           enqueue(id, () => {
             const base = versions.get(id);
             if (!base) {
+              createdHere.delete(id);
               shapes.delete(id);
               return null;
             }
@@ -314,7 +356,7 @@ export function transport(me, invite, notice) {
       if (jobs.size || attempt || running) throw Error('Wait for map edits to save');
     },
     get pending() {
-      return Boolean(jobs.size || attempt);
+      return Boolean(jobs.size || attempt || replay);
     },
     get editable() {
       return !!lease && !stopped && since >= 0;

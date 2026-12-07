@@ -3,7 +3,94 @@
   src: url('/vendor/inter.woff2') format('woff2');
   font-style: normal;
   font-weight: 100 900;
-  font-display: swap;
+  font-display: block;
+}
+/* Upstream forces pointer events on all markers/tooltips, even invisible
+   anchors. Let clicks pass through display-only markers and peer name tags. */
+.leaflet-container .leaflet-marker-icon:not(.leaflet-interactive),
+.leaflet-container .leaflet-tooltip.cursor-label {
+  pointer-events: none !important;
+}
+/* In erase mode, the annotation itself is the target, not its open tooltip. */
+body:has(#eraser-tool.tool-active) #mapDiv .leaflet-tooltip {
+  pointer-events: none !important;
+}
+#drawing-controls:has(#eraser-tool.tool-active):not(:has(.color-enabled))::before {
+  content: 'Click or tap an annotation to erase it';
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  background: #222;
+  color: white;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  pointer-events: none;
+}
+/* Anchor the palette to the toolbar, not to a shrink-to-fit inline swatch. */
+#color-list {
+  bottom: calc(100% + 8px);
+  right: 0;
+  margin: 0;
+  transform: none;
+  display: grid;
+  grid-template-columns: repeat(8, 26px);
+  gap: 3px;
+  padding: 6px;
+  width: max-content;
+  height: auto;
+}
+#color-list .color {
+  margin: 0;
+  border: 3px solid white;
+  padding: 0;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  background: var(--swatch) !important;
+}
+#inner-color {
+  display: block;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background-color: #634ff1;
+}
+#color-picker button:focus-visible {
+  outline: 2px solid #222;
+  outline-offset: 0;
+}
+@media (max-width: 640px) {
+  #drawing-controls {
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    padding-inline: 8px;
+  }
+  #drawing-controls .tool { margin-right: 8px; }
+}
+.map-history {
+  display: inline-flex;
+  vertical-align: middle;
+  margin: 12px 8px 0 0;
+  padding-right: 6px;
+  border-right: 1px solid #ddd;
+}
+.map-history button {
+  width: 30px; height: 26px; padding: 0; border: 0; border-radius: 3px;
+  background: white; color: #282634; font: 22px/1 sans-serif; cursor: pointer;
+}
+.map-history button:enabled:hover { background: #f1effe; }
+.map-history button:focus-visible { outline: 2px solid #634ff1; }
+.map-history button:disabled { color: #aaa; cursor: default; }
+@media (max-width: 380px) {
+  .map-history { margin-right: 2px; padding-right: 2px; }
+  .map-history button { width: 25px; }
+  #drawing-controls .tool { margin-right: 4px; }
 }
 #holm-account {
   position: fixed;

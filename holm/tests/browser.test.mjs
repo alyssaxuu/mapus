@@ -218,6 +218,23 @@ test(
       await A.locator('#outline.observing').waitFor();
       await click(A, '.avatars');
       await shot(A, 'desktop-map');
+      if (process.env.MAPUS_MOTION_QA) {
+        await A.mouse.move(620,440);
+        await A.waitForTimeout(900);
+        await B.evaluate(()=>{
+          const el=document.querySelector('.cursoricon');window.mapPaints=[];
+          let last;const sample=()=>{const {x,y}=el.getBoundingClientRect();if(!last||x!==last.x||y!==last.y)window.mapPaints.push(last={x,y,t:performance.now()});window.mapFrame=requestAnimationFrame(sample);};sample();
+        });
+        for(let i=1;i<=100;i++){
+          await A.mouse.move(620+i*3,440+Math.round(45*Math.sin(i*Math.PI/50)));await A.waitForTimeout(9);
+        }
+        await A.waitForTimeout(800);
+        const frames=await B.evaluate(()=>{cancelAnimationFrame(window.mapFrame);return window.mapPaints;});
+        assert.ok(frames.length>=3,'remote marker did not move');
+        const first=frames[0],last=frames.at(-1);assert.ok(Math.abs(last.x-first.x-300)<4&&Math.abs(last.y-first.y)<4,'remote marker did not settle at sender endpoint');
+        const gaps=frames.slice(2).map((p,i)=>p.t-frames[i+1].t).sort((a,b)=>a-b);
+        console.log('Remote cursor QA',JSON.stringify({advances:frames.length-1,p95PauseMs:Math.round(gaps[Math.floor(.95*gaps.length)]),maxPauseMs:Math.round(gaps.at(-1))}));
+      }
       // Use the real original Geoman polygon tool, form, units and downloadable geometry on both browsers.
       await click(A, '#area-tool');
       for (const [x, y] of [
@@ -253,22 +270,99 @@ test(
       await ready(B);
       await leaves(B).filter({ hasText: 'Meet here' }).waitFor();
       assert.deepEqual(await exported(A), await exported(B));
-      await click(A, '#inner-color');
-      await click(A, '#color4');
+      for (const viewport of [{width:1920,height:1080},{width:375,height:812}]) {
+        await A.setViewportSize(viewport);
+        for (const id of ['#map-undo','#map-redo']) {
+          const box=await A.locator(id).boundingBox();assert.ok(box && box.x>=0 && box.x+box.width<=viewport.width);
+        }
+        await click(A,'#inner-color');
+        const colors=A.locator('#color-list .color');assert.equal(await colors.count(),8);
+        const bounds=await A.locator('#color-list').boundingBox();const toolbar=await A.locator('#drawing-controls').boundingBox();
+        assert.ok(bounds.x>=0 && bounds.x+bounds.width<=viewport.width && bounds.y+bounds.height<=toolbar.y);
+        const swatches=await colors.evaluateAll(els=>els.map(el=>{
+          const r=el.getBoundingClientRect(),hex=el.dataset.color;
+          return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el,
+            correct:getComputedStyle(el).backgroundColor==='rgb('+hex.slice(1).match(/../g).map(v=>parseInt(v,16)).join(', ')+')'};
+        }));
+        assert.ok(swatches.every(s=>s.hit && s.correct && s.y===swatches[0].y && s.x>=bounds.x && s.right<=bounds.x+bounds.width && s.bottom<=bounds.y+bounds.height));
+        await shot(A,'palette-'+viewport.width);
+        await click(A, '#color4');
+        assert.equal(await A.locator('#inner-color').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(94, 190, 134)');
+        assert.equal(await A.locator('#inner-color').getAttribute('aria-expanded'),'false');
+      }
+      await A.setViewportSize({width:1280,height:800});
       await click(A, '#pen-tool');
+      await B.evaluate(()=>{
+        const add=L.Polyline.prototype.onAdd;
+        L.Polyline.prototype.onAdd=function(map){window.remoteStrokeLayer=this;return add.call(this,map);};
+      });
       await A.mouse.move(670, 475);
       await A.mouse.down();
-      await A.mouse.move(710, 515, { steps: 8 });
+      await A.mouse.move(690, 490, { steps: 4 });
+      await B.waitForFunction(()=>window.remoteStrokeLayer?.getLatLngs().length>1);
+      await B.evaluate(()=>{window.firstLayer=window.remoteStrokeLayer;window.firstCount=window.firstLayer.getLatLngs().length;});
+      await A.mouse.move(710, 515, { steps: 4 });
       await A.mouse.up();
+      await B.waitForFunction(()=>window.firstLayer===window.remoteStrokeLayer && window.firstLayer.getLatLngs().length>window.firstCount);
       await click(A, '#cursor-tool');
       await B.waitForFunction(() =>
         window.MapusHolm.port
           .features()
           .features.some((x) => x.geometry.type === 'LineString' && x.geometry.coordinates.length > 2)
       );
+      const pencilGeometry=await B.evaluate(()=>window.MapusHolm.port.features().features.find(f=>f.geometry.type==='LineString').geometry);
+      await click(A,'#map-undo');await B.waitForFunction(()=>!window.MapusHolm.port.features().features.some(f=>f.geometry.type==='LineString'));
+      await click(A,'#map-redo');await B.waitForFunction(expected=>window.MapusHolm.port.features().features.some(f=>JSON.stringify(f.geometry)===JSON.stringify(expected)),pencilGeometry);
       await click(B, '#hide-annotations');
       assert.equal(await B.locator('#hide-annotations').innerText(), 'Show all');
       await click(B, '#hide-annotations');
+      // Esc should keep a drawable line on BOTH maps, not just a temporary peer preview.
+      // Do this after the earlier feature-count assertions so this line is independent.
+      for (const p of [A,B]) await p.evaluate(()=>{
+        const add=L.Polyline.prototype.onAdd;window.escLayers=new Set();
+        L.Polyline.prototype.onAdd=function(map){window.escLayers.add(this);return add.call(this,map);};
+      });
+      await click(A, '#path-tool');
+      for(const [x,y] of [[665,360],[750,395],[840,355]]) await A.mouse.click(x,y);
+      await A.keyboard.press('Escape');
+      await leaves(A).filter({hasText:'Line'}).first().waitFor({timeout:3500});
+      await leaves(B).filter({hasText:'Line'}).first().waitFor();
+      const lineExport=await exported(A);
+      const lines=lineExport.features.filter(f=>f.geometry.type==='LineString' && f.geometry.coordinates.length===3);
+      assert.equal(lines.length,1,'Esc completes exactly the three clicked vertices');
+      for (const p of [A,B]) assert.ok(await p.evaluate(points=>[...window.escLayers].some(layer=>{
+        if (!layer._map?.hasLayer(layer)) return false;
+        const vertices=layer.getLatLngs();
+        return vertices.length===points.length && vertices.every((v,i)=>Math.abs(v.lng-points[i][0])<1e-6 && Math.abs(v.lat-points[i][1])<1e-6);
+      }),lines[0].geometry.coordinates),'completed line must be on the visible map before refresh');
+      assert.deepEqual(await exported(B),lineExport);
+      await A.reload(); await ready(A);
+      assert.deepEqual(await exported(A),lineExport);
+      await click(A, '#path-tool');await A.mouse.click(630,440);await A.keyboard.press('Escape');
+      await A.evaluate(()=>window.MapusHolm.port.flush());
+      assert.deepEqual(await exported(A),lineExport,'Esc on a single point must not keep an invalid line');
+      // Erase a peer's completed line with a real canvas click; also check the durable result.
+      await click(B, '#eraser-tool');
+      const hit = await B.evaluate(()=>{
+        const layer=[...window.escLayers].find(l=>l._map && l.getLatLngs().length===3);
+        const [u,v]=layer.getLatLngs().map(x=>layer._map.latLngToContainerPoint(x));
+        const r=layer._map.getContainer().getBoundingClientRect();
+        const x=(u.x+v.x)/2,y=(u.y+v.y)/2;
+        // Put the other participant's decorative cursor icon over the intended click.
+        const {lat,lng}=layer._map.containerPointToLatLng([x-5,y-5]);
+        return {x:r.left+x,y:r.top+y,lat,lng};
+      });
+      await A.evaluate(({lat,lng})=>window.MapusHolm.port.position({lat,lng}),hit);
+      await B.waitForFunction(({x,y})=>Array.from(document.querySelectorAll('.cursoricon')).some(el=>{
+        const r=el.getBoundingClientRect();return x>r.left&&x<r.right&&y>r.top&&y<r.bottom;
+      }),hit);
+      assert.ok(await B.evaluate(({x,y})=>!document.elementFromPoint(x,y)?.closest('.cursoricon,.cursor-label'),hit),'peer presence must not intercept the eraser click');
+      await B.mouse.click(hit.x,hit.y);
+      await leaves(B).filter({hasText:'Line'}).first().waitFor({state:'hidden',timeout:4000});
+      await leaves(A).filter({hasText:'Line'}).first().waitFor({state:'hidden'});
+      const remaining=await exported(A);
+      assert.deepEqual(remaining.features,lineExport.features.filter(f=>f!==lines[0]));
+      await B.reload();await ready(B);assert.deepEqual(await exported(B),remaining);
       await A.locator('#map-description').click();
       await A.locator('#map-description').fill('Weekend route');
       await A.locator('#map-description').blur();
@@ -330,6 +424,39 @@ test(
       await B.getByRole('button', { name: 'Sign out', exact: true }).click();
       await B.locator('#popup.signin').waitFor();
       assert.equal(new URL(B.url()).search, '');
+      // On a blank shared map, switch directly from placing vertices to erasing.
+      await B.setViewportSize({width:1280,height:800});
+      await A.goto(origin);await click(A,'#create-map');await ready(A);
+      await B.goto(A.url());await login(B);await ready(B);
+      for(const [tool,points,hit] of [
+        ['#path-tool',[[650,370],[810,370]],[730,370]],
+        ['#path-tool',[[650,370],[810,370],[810,480]],[810,430]],
+        ['#area-tool',[[650,370],[810,370],[810,490]],[770,400]],
+        ['#marker-tool',[[730,430]],[730,420]],
+      ]){
+        await click(A,tool);for(const [x,y] of points) await A.mouse.click(x,y);
+        await click(A,'#eraser-tool');
+        await B.waitForFunction(()=>window.MapusHolm.port.features().features.length===1,null,{timeout:4500});
+        await A.mouse.click(...hit);
+        const countOnBoth=async n=>{for(const p of [A,B]) await p.waitForFunction(n=>window.MapusHolm.port.features().features.length===n,n,{timeout:5000});};
+        await countOnBoth(0);
+        const peerPin = tool==='#path-tool' && points.length===2;
+        if (peerPin) {
+          await click(B,'#marker-tool');await B.mouse.click(900,455);await B.locator('#shape-name').fill('Keep my pin');await click(B,'.save-button');
+          await countOnBoth(1);
+        }
+        await click(A,'#map-undo');await countOnBoth(peerPin?2:1);
+        // A text field keeps native undo; the map must not consume it.
+        await A.locator('#search-input').focus();await A.keyboard.press('Control+z');await A.locator('#search-input').blur();
+        await A.waitForFunction(()=>!document.querySelector('#map-redo').disabled);
+        await A.keyboard.press('Control+Shift+z');await countOnBoth(peerPin?1:0);
+        if (peerPin) {
+          await leaves(B).filter({hasText:'Keep my pin'}).waitFor();
+          await B.keyboard.press('Control+z');await countOnBoth(0);
+        }
+      }
+      await B.reload();await ready(B);assert.deepEqual((await exported(B)).features,[]);
+      assert.ok(await B.locator('#map-undo').isDisabled() && await B.locator('#map-redo').isDisabled());
       assert.deepEqual(errors, []);
       assert.deepEqual(outside, []);
     } finally {

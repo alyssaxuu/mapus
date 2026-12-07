@@ -40,7 +40,7 @@ try {
   html = html
     .replace(
       /<head>[\s\S]*?<\/head>/,
-      `<head><meta charset="utf-8"><meta name="referrer" content="strict-origin"><meta name="theme-color" content="#634ff1"><title>Mapus</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/vendor/leaflet.css"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/vendor/geoman.css"><link rel="stylesheet" href="/account.css"></head>`
+      `<head><meta charset="utf-8"><meta name="referrer" content="strict-origin"><meta name="theme-color" content="#634ff1"><title>Mapus</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" href="/vendor/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/vendor/leaflet.css"><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/vendor/geoman.css"><link rel="stylesheet" href="/account.css"></head>`
     )
     .replace('<html>', '<html lang="en">')
     .replace(
@@ -48,6 +48,10 @@ try {
       'To get started, sign in to your Holm account.'
     )
     .replace(/<div id="google-signin">.*?<\/div>/, '<button type="button" id="mapus-signin">Sign in</button>')
+    .replace('<div id="cursor-tool"', '<span class="map-history" role="group" aria-label="Annotation history"><button type="button" id="map-undo" title="Undo annotation" aria-label="Undo annotation" disabled>↶</button><button type="button" id="map-redo" title="Redo annotation" aria-label="Redo annotation" disabled>↷</button></span><div id="cursor-tool"')
+    .replace('<div id="inner-color"></div>', '<button type="button" id="inner-color" aria-label="Choose drawing color" aria-controls="color-list" aria-expanded="false"></button>')
+    .replace(/<div class="color" id="(color\d+)" data-color="(#[0-9A-F]{6})"><\/div>/g,
+      (_, id, hex) => `<button type="button" class="color" id="${id}" data-color="${hex}" style="--swatch:${hex}" aria-label="Drawing color ${hex}"></button>`)
     .replace('value="https://coollink.com/haha"', 'value=""')
     .replace('id="map-description"', 'id="map-description" maxlength="512"')
     .replace('id="search-input"', 'id="search-input" maxlength="180"')
@@ -81,7 +85,7 @@ try {
   await copy(src('leaflet.min.js'), 'web/leaflet.min.js');
   for (const n of await readdir(src('assets')))
     if (n.endsWith('.svg') && n !== 'google-logo.svg') await copy(src('assets/' + n), 'web/assets/' + n);
-  for (const n of ['account.css', 'boot.js', 'transport.js']) await copy(join(dir, 'web-src', n), 'web/' + n);
+  for (const n of ['account.css', 'boot.js', 'transport.js', 'history.js']) await copy(join(dir, 'web-src', n), 'web/' + n);
   for (const n of ['main.js', 'rooms.js', 'schema.js']) await copy(join(dir, 'api', n), 'api/' + n);
   for (const [file, n] of [
     ['jquery/dist/jquery.min.js', 'jquery.js'],
